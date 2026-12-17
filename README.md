@@ -28,3 +28,12 @@
 </p>
 
 <p>我在 <a href="https://52smile.vip/">煎人寿</a> 写 <a href="https://52smile.vip/2023/09/17/go-pasteboard-upload-image/">Go 小工具</a> 和 <a href="https://52smile.vip/2023/09/16/Flutter-%E4%B8%A4%E4%B8%AA%E7%AE%80%E5%8D%95%E7%9A%84%E5%B0%8F%E5%8A%A8%E7%94%BB/">Flutter 动画</a>。这个博客也用上了 Toybox。</p>
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DipsySu/DipsySu/garden-art/dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/DipsySu/DipsySu/garden-art/light-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DipsySu/DipsySu/garden-art/dark.svg">
+  <img src="https://raw.githubusercontent.com/DipsySu/DipsySu/garden-art/light.svg" width="100%" alt="上海屋顶花园 · 过去一年的 GitHub 贡献图，每格一天，从幼芽到红花代表贡献逐渐增多。">
+</picture>
+
+<p align="center"><sub>一格一天，连续贡献七天就开出一朵蓝色星花。<a href="https://github.com/DipsySu/DipsySu/tree/main/garden">看看花园是怎么长出来的</a></sub></p>
