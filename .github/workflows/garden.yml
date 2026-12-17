@@ -1,0 +1,36 @@
+name: Contribution garden
+
+on:
+  schedule:
+    - cron: '23 15 * * *' # 23:23 in Shanghai
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'garden/**'
+      - '.github/workflows/garden.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: contribution-garden
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'DipsySu/DipsySu' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify calendar parsing, drawing and publication
+        run: python3 -m unittest discover -s garden -v
+      - name: Draw the public calendar
+        run: python3 garden/render.py dist
+      - name: Publish the garden-art branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 garden/publish.py
