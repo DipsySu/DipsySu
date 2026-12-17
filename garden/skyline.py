@@ -1,10 +1,21 @@
-"""Seasonal Shanghai riverfront. Coordinates are doubled when composited."""
+"""Trees and flowers on the near bank, with seasonal details."""
 
 from datetime import date
-from math import log2
+from math import cos, log2, sin, tau
 from random import Random
 
-from pixels import Canvas
+from window import (
+    W,
+    blend,
+    box,
+    cross,
+    disc,
+    dot,
+    flush,
+    line,
+    pick,
+    rounded,
+)
 
 # First day of the lunar year. Outside this table, ordinary seasonal art remains.
 # https://www.chinesealmanac.com/chinese-new-year/
@@ -43,162 +54,274 @@ def festival(today):
     return ""
 
 
-def landmarks(c, dark):
-    ink, face, trim = (
-        ("16224d", "424d95", "67dbed") if dark else ("503e66", "816598", "ffd79e")
+def palette(season):
+    colors = FOLIAGE[season]
+    return pick(
+        colors,
+        tuple(
+            blend(c, "162048", k)
+            for c, k in zip(colors, (0.43, 0.43, 0.38, 0.29, 0.12))
+        ),
     )
-    # Shanghai Tower twists from a narrow, offset crown.
-    for y in range(5, 40):
-        left = 340 + (1 if 10 < y < 22 else 0) - y // 18
-        right = 343 + min(3, y // 6)
-        c.box(left, y, right - left + 1, 1, ink)
-        c.box(left, y, 1 + y // 12, 1, face)
-        if y % 3 == 0:
-            c.box(left + 1, y, 2, 1, trim)
-    # The opening in the World Financial Center is transparent.
-    c.box(327, 11, 7, 1, ink)
-    c.box(327, 12, 1, 5, ink)
-    c.box(333, 12, 1, 5, ink)
-    c.box(327, 16, 7, 23, ink)
-    c.box(328, 17, 1, 21, trim)
-    for y in range(18, 39, 4):
-        c.box(330, y, 3, 1, face)
-    for y in range(16, 40):
-        w = min(3, (y - 16) // 4)
-        c.box(320 - w, y, 2 * w + 1, 1, ink)
-        if y % 3 == 0:
-            c.box(320 - w, y, w + 1, 1, "ffcf86")
-    # Oriental Pearl and its two observation decks.
-    x = 296
-    c.box(x, 2, 1, 38, ink)
-    c.box(x - 1, 14, 3, 24, ink)
-    c.box(x, 16, 1, 23, trim)
-    for j in range(6):
-        for sign in (-1, 1):
-            c.box(x + sign * (j + 1), 30 + 2 * j, 2, 2, ink)
-    for y, r in [(10, 1), (17, 3), (29, 5)]:
-        c.disk(x, y, r, ink)
-        c.disk(x, y - 1, max(1, r - 1), "ff6086")
-        c.box(x - r, y, 2 * r + 1, 1, ink)
-        c.box(x - r + 1, y, r + 1, 1, trim)
-        c.box(x - r + 2, y - r + 1, 2, 1, "ffe7ab")
-    c.box(x, 2, 1, 1, "ff6b7c")
 
 
-def tree(c, x, y, size, season, festive=False):
-    shade, base, mid, light, bright = FOLIAGE[season]
-    rng = Random(x * 257 + y)
-    c.box(x - 2, y - size, 5, size, "352940")
-    c.box(x, y - size, 2, size, "82465c")
-    for n in range(4):
-        r = round(size * (0.5 - n * 0.068))
-        cy = y - size // 3 - n * size // 4
-        if season == "winter":
-            for j in range(r + 1):
-                w = round(j * 0.94)
-                c.box(x - w, cy - r + j, w * 2 + 1, 2, shade)
-                if j < r - 1:
-                    c.box(
-                        x - w, cy - r + j, w * 2 + 1, 1, base if j > r * 0.68 else mid
-                    )
-                if j < r * 0.6:
-                    c.box(x - w, cy - r + j, w * 2 + 1, 1, light)
-                    c.box(x - w, cy - r + j, 1 + w, 1, bright)
-                if festive and j % 4 == 1:
-                    c.box(
-                        x + rng.randint(-w, w),
-                        cy - r + j,
-                        2,
-                        2,
-                        rng.choice(("ff6561", "ffcc55", "4eeddb")),
-                    )
-        else:
-            for sign in (-1, 1, 0):
-                xx, yy = x + sign * r // 2, cy + (2 if sign else 0)
-                c.disk(xx, yy, r // 2 + 1, shade)
-                c.disk(xx, yy - 1, r // 2, base)
-                c.disk(xx - 1, yy - 2, r // 2 - 1, mid)
-                c.box(xx - r // 3, yy - r // 2 - 1, r // 2, 2, light)
-                c.box(xx, yy - r // 2 - 2, 2, 1, bright)
-    if festive:
-        c.box(x - 3, cy - r - 1, 7, 2, "ffba44")
-        c.box(x - 1, cy - r - 3, 3, 6, "ffe779")
+def tree(x, y, height, season, lights=False):
+    """A small tree rooted at (x, y)."""
+    rng = Random(x)
+    ink, shadow, mid, bright, tip = palette(season)
+    trunk = pick("663950", "332443")
+    top = y - height
+    box(x - 1, top + 5, 3, height - 4, trunk)
+    box(x - 1, top + 5, 1, height - 5, pick("ac6360", "703c5f"))
+    if season == "winter":
+        # Three stepped tiers with heavy caps of snow.
+        for fraction in (0.85, 0.63, 0.42):
+            r = round(height * fraction * 0.41)
+            b = top + round(height * fraction)
+            t = b - round(height * 0.44)
+            for j in range(t, b + 1):
+                dx = round((j - t) * r / (b - t))
+                if j == b:
+                    dx -= 1
+                box(x - dx, j, 2 * dx + 1, 1, ink)
+                if j < b - 1:
+                    box(x - dx, j, dx + 2, 1, shadow)
+                    box(x - dx, j, dx // 2 + 1, 1, mid)
+                if j < t + (b - t) * 0.57:
+                    box(x - dx, j, 2 * dx + 1, 1, bright)
+                    box(x - dx, j, dx + 1, 1, tip)
+            for dx in range(-r + 2, r - 1, 3):
+                dot(x + dx, b - 1, mid)
+            if lights:
+                for k, dx in enumerate(range(-r + 1, r, 4)):
+                    col = ("ff5460", "ffe270", "5bf6f0")[k % 3]
+                    box(x + dx, b - 3 + int(2 * cos(dx / r * 2.5)), 2, 2, col)
+        if lights:
+            cross(x, top - 2, "ffb731", 3)
+            cross(x, top - 2, "fff6a3", 1)
+        return
+    for sign in (-1, 1):
+        line(x, y - 4, x + sign * (height // 4), y - height // 2, trunk, 2)
+    # Offset the crowns so the two banks are not mirror images.
+    r = max(4, round(height * 0.27))
+    for dx, dy in [(-r + 2, r), (r - 2, r + 1), (0, 1)]:
+        cx, cy = x + dx, top + r + dy + rng.randrange(-1, 2)
+        disc(cx, cy, r + 1, r, ink)
+        disc(cx, cy - 1, r, r - 1, shadow)
+        disc(cx - 1, cy - 3, r - 1, r - 3, mid)
+        for j in range(12):
+            u, v = rng.randint(-r + 1, r - 1), rng.randint(-r + 1, r - 1)
+            if u * u + v * v > r * r:
+                continue
+            disc(cx + u, cy + v, 2, 1, bright if v < -1 else mid if v < 2 else shadow)
+            if v < 0:
+                box(cx + u, cy + v - 1, 2, 1, tip)
 
 
-def skyline(weekly, today, dark):
-    c, lights, flecks = Canvas(), Canvas(), Canvas()
-    rng = Random(139)
-    season, event = season_for(today), festival(today)
-    bands = (
-        ["141c49", "202c65", "333e88", "514fa2", "7b5ba3", "b3669b", "ef8c9e", "ffb697"]
-        if dark
-        else [
-            "6aa7e3",
-            "83bbec",
-            "a3c8e9",
-            "d1c8e9",
-            "ffb8a7",
-            "ffc394",
-            "ffd99b",
-            "ffe8a5",
-        ]
+def lamp(x):
+    ink = pick("56364d", "1d1c3c")
+    box(x - 1, 112, 3, 19, ink)
+    box(x, 113, 1, 17, pick("bb7371", "705879"))
+    box(x - 3, 130, 7, 2, ink)
+    rounded(x - 4, 107, 9, 10, 2, ink)
+    box(x - 2, 109, 5, 6, "fb9961")
+    box(x - 1, 109, 3, 5, "fff7b9")
+    box(x - 5, 107, 11, 2, ink)
+    box(x - 3, 106, 7, 1, ink)
+    box(x - 1, 104, 3, 2, ink)
+    dot(x, 104, "ffda84")
+
+
+def flower(x, y, h, color, center="ffec8f"):
+    stem, leaf = pick(("1d5353", "6dbd68"), ("124052", "47b88b"))
+    box(x, y - h, 1, h, stem)
+    for dx, dy in [(-3, 3), (1, 2)]:
+        box(x + dx, y - dy, 3, 2, stem)
+        box(x + dx, y - dy, 2, 1, leaf)
+    disc(x, y - h, 2, 2, pick("893c5e", "2b224a"))
+    box(x - 2, y - h - 1, 5, 2, color)
+    box(x - 1, y - h - 2, 3, 4, color)
+    box(x - 1, y - h - 1, 2, 2, center)
+
+
+def garden(days, season, holiday):
+    rng = Random(196)
+    winter = season == "winter"
+    ground, base, leaf, tip = pick(
+        ("285363", "3a8074", "6cac64", "b4df74"),
+        ("142c4c", "1e535e", "338679", "80c990"),
     )
-    for j, color in enumerate(bands):
-        c.box(0, 6 * j, 448, 6, color)
-    c.disk(251, 15, 11, "5960a6" if dark else "ffd091")
-    c.disk(251, 15, 8, "fff6bd")
-    if dark:
-        c.disk(254, 13, 7, "5960a6")
-    for x, y in [(2, 16), (148, 7), (211, 24), (284, 10), (367, 20), (421, 10)]:
-        for j, w in enumerate([5, 10, 14, 19, 28]):
-            c.box(x - w, y + j, 2 * w, 1, "a274b0" if dark else "fff0cc")
-        c.box(x - 15, y + 6, 19, 1, "e18eb8" if dark else "fff4ce")
-    for _ in range(40):
-        x, y = rng.randrange(448), rng.randrange(26)
-        flecks.box(x, y, 1, 1, "fff5d4")
-    for _ in range(68):
-        x, h = rng.randrange(448), rng.randrange(5, 18)
-        c.box(x, 41 - h, rng.randrange(3, 11), h, bands[4] if dark else "cc87a0")
-    # Each foreground building belongs to the week underneath it. Saturate
-    # extreme weeks gently to leave space for the architectural landmarks.
-    for i, count in enumerate(weekly):
-        x = (51 + 15 * i) // 2
-        rows = min(9, round(log2(count + 1) * 1.15))
-        top = 39 - rows * 2
-        ink, front = ("1c244f", "333775") if dark else ("624e7b", "987099")
-        c.box(x, top, 7, 43 - top, ink)
-        c.box(x, top, 5, 43 - top, front)
-        c.box(x + 1, top - 1, 3, 1, ink)
-        for j in rng.sample(range(rows * 2), rows):
-            color = rng.choice(("ffb579", "ffe39c", "8eddda", "fea1ad"))
-            dest = lights if j % 5 == 2 else c
-            dest.box(x + 1 + (j % 2) * 3, 39 - (j // 2) * 2, 2, 1, color)
-    landmarks(c, dark)
-    for j in range(0, 448, 2):
-        c.disk(j, 42, rng.randint(1, 3), "193047" if dark else "493958")
-    for x, y, s in [
-        (4, 46, 27),
-        (21, 47, 18),
-        (37, 45, 11),
-        (408, 46, 11),
-        (422, 47, 19),
-        (441, 47, 30),
+    snow = pick("d8f4f3", "90add6")
+    if winter:
+        leaf, tip = pick(("529993", "9bd9ce"), ("397489", "83c6cf"))
+    elif season == "autumn":
+        leaf, tip = pick(("ad804d", "ffd068"), ("ac554d", "ed9858"))
+    box(0, 115, W, 33, ground)
+    # Low shrubs silhouette the river. Leave a gap in the middle for the ferry.
+    for x in range(0, W, 3):
+        y = rng.randint(114, 117)
+        disc(x, y, 4, 2, ground)
+        disc(x, y + 1, 3, 2, base)
+        box(x - 1, y - 1, 3, 1, snow if winter else tip)
+    # The recent four weeks affect tree size and blossoms, without
+    # moving the gardener's watering stops.
+    recent = days[-28:]
+    extra = min(7, round(log2(1 + sum(d.count for d in recent)) / 1.35))
+    for x, h in [
+        (22, 28),
+        (60, 37),
+        (79, 22),
+        (93, 30),
+        (130, 15),
+        (302, 18),
+        (322, 29),
+        (382, 32),
+        (403, 24),
+        (425, 36),
     ]:
-        tree(c, x, y, s, season, event == "christmas")
-    if event == "new-year":
-        for cx, cy in [(198, 12), (272, 10), (381, 11)]:
-            for vx, vy in [
-                (-1, -1),
-                (1, -1),
-                (-1, 1),
-                (1, 1),
-                (0, -1),
-                (0, 1),
-                (-1, 0),
-                (1, 0),
-            ]:
-                for n in (3, 5, 7):
-                    lights.box(
-                        cx + vx * n, cy + vy * n, 2, 2, "ffdf73" if n != 5 else "ff716e"
+        tree(x, 127, h + extra, season)
+    tree(109, 130, 32 + extra, season, holiday == "christmas")
+    # Short rail with gold along its sunlit edge.
+    post, trim = pick(("6c465e", "f0ab7e"), ("2b2548", "9a6074"))
+    for y in (119, 124):
+        box(0, y, W, 3, post)
+        box(0, y, W, 1, snow if winter and y == 119 else trim)
+    for x in range(6, W, 20):
+        box(x, 117, 3, 12, post)
+        box(x, 117, 1, 12, trim)
+        box(x - 1, 117, 5, 2, post)
+        box(x - 1, 116, 5, 1, snow if winter else trim)
+    for x in range(0, W, 4):
+        r = rng.randint(3, 6)
+        y = rng.randint(129, 132)
+        disc(x, y, r, r, ground)
+        disc(x - 1, y - 1, r - 1, r - 2, base)
+        box(x - 2, y - r, 4, 2, leaf)
+        box(x - 1, y - r, 2, 1, snow if winter else tip)
+        for j in range(4):
+            box(
+                x + rng.randint(-4, 3),
+                y + rng.randint(-2, 2),
+                2,
+                1,
+                rng.choice([ground, leaf, tip]),
+            )
+    for x in (135, 304):
+        lamp(x)
+    trail, shade, lit = pick(
+        ("dea07c", "b76b63", "ffce90"), ("685475", "423556", "a47083")
+    )
+    if winter:
+        trail, shade, lit = pick(
+            ("acc4d3", "778eac", "eff8ec"), ("546c95", "344574", "91a9d0")
+        )
+    box(0, 134, W, 8, shade)
+    box(0, 134, W, 6, trail)
+    for x in range(0, W, 4):
+        box(x, 134, rng.randint(1, 5), 1, lit)
+        box(
+            x,
+            rng.randint(135, 139),
+            rng.randint(1, 3),
+            1,
+            rng.choice((shade, lit, trail)),
+        )
+        if x % 12 == 0:
+            box(x, 133, 5, 2, ground)
+    # Asymmetrical clumps of ground cover, winding around the foreground.
+    for x in range(0, W, 3):
+        y = rng.randint(141, 144)
+        disc(x, y + 1, 4, 3, ground)
+        disc(x, y + 1, 3, 2, base)
+        box(x - 2, y, 2, 1, leaf)
+        line(x, y, x + 1, y - 2, tip)
+        if winter:
+            box(x, y - 2, 4, 1, snow)
+        box(x - 1, y + 3, rng.randint(1, 3), 1, leaf)
+    for x in (206, 285):
+        disc(x, 138, 5, 1, ground)
+        flower(x, 138, 6, "ff6566")
+    # Fixed, scattered positions keep the layout stable from day to day.
+    colors = ("fff4cd", "ffb741", "ff7d8e", "ff5769")
+    patches = [
+        89,
+        97,
+        104,
+        114,
+        126,
+        137,
+        149,
+        156,
+        171,
+        179,
+        192,
+        202,
+        215,
+        222,
+        236,
+        242,
+        250,
+        261,
+        275,
+        282,
+        294,
+        300,
+        310,
+        317,
+        327,
+        372,
+        379,
+        391,
+    ]
+    rng.shuffle(patches)
+    for x, day in zip(patches, reversed(recent)):
+        if day.level:
+            flower(x, 147 if x % 3 else 133, 3 + day.level, colors[day.level - 1])
+    streak = 0
+    for d in reversed(days):
+        if not d.count:
+            break
+        streak += 1
+    for x in [229, 162, 265, 117][: streak // 7]:
+        flower(x, 134, 7, "51dbff", "ffffff")
+    flush()
+
+
+def atmosphere(season, holiday):
+    rng = Random(6)
+    if holiday == "new-year":
+        for x, y, r, color in [
+            (363, 32, 19, "ffc358"),
+            (281, 19, 11, "ff7f98"),
+            (211, 12, 9, "7de4fa"),
+        ]:
+            for j in range(12):
+                angle = j * tau / 12
+                for a, b in [(0.32, 0.57), (0.76, 0.93)]:
+                    line(
+                        round(x + a * r * cos(angle)),
+                        round(y + a * r * sin(angle)),
+                        round(x + b * r * cos(angle)),
+                        round(y + b * r * sin(angle)),
+                        color,
                     )
-    return f'<g transform="scale(2)">{c}<g class="lights">{lights}</g><g class="weather">{flecks}</g></g>'
+                dot(round(x + r * cos(angle)), round(y + r * sin(angle)), "fffbc7")
+        flush("gleam")
+    if season == "summer":
+        for _ in range(18):
+            x, y = rng.randint(78, 390), rng.randrange(110, 132)
+            dot(x, y, "fff57c")
+        flush("glint")
+        return
+    color = {"winter": "fffdf2", "spring": "ffb5c9", "autumn": "ffab55"}[season]
+    for group in ("drift", "drift slow"):
+        for _ in range(36 if season == "winter" else 16):
+            x, y = rng.randint(20, 428), rng.randint(0, 116)
+            if 52 < x < 211 and y < 64:
+                continue
+            if season == "winter":
+                box(x, y, rng.choice([1, 1, 2]), 1, color)
+            else:
+                box(x, y, 2, 1, color)
+                dot(x + 1, y - 1, "ffe7bf")
+        flush(group)

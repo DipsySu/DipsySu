@@ -6,7 +6,12 @@ import subprocess
 from pathlib import Path
 
 BRANCH = "garden-art"
-FILES = ("dark.svg", "light.svg", "dark-still.svg", "light-still.svg")
+FILES = (
+    "window-dark.svg",
+    "window-light.svg",
+    "window-dark-still.svg",
+    "window-light-still.svg",
+)
 
 
 def github(endpoint, method="GET", **payload):
